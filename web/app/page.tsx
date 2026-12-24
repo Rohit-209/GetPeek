@@ -46,7 +46,7 @@ export default function Page() {
               dense all the way through.
             </>
           }
-          meta={[{ label: "Topics per video", value: "3 to 8" }]}
+          meta={[{ label: "Topics per video", value: "3 to 6" }]}
           visual={<DepthDemo />}
         />
 
