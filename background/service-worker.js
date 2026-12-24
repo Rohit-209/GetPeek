@@ -135,7 +135,7 @@ const CACHE_PREFIX = 'cache_';
 const DEFAULT_CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
 // Bump whenever SUMMARY_PROMPT or SUMMARY_SCHEMA changes, so summaries made
 // with the old prompt aren't served from cache for up to a week.
-const SUMMARY_VERSION = 2;
+const SUMMARY_VERSION = 3;
 
 async function getSettings() {
   const result = await chrome.storage.local.get('settings');
@@ -372,26 +372,24 @@ const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models
 const DEFAULT_MODEL = 'gemini-2.5-flash-lite';
 const SUMMARIZE_DEADLINE_MS = 150000; // content.js REQUEST_TIMEOUT must exceed this
 
-const SUMMARY_PROMPT = `You are a YouTube video summarizer. Watch the provided video and produce a structured JSON response. The reader uses it to decide whether the video is worth watching, so be brief and concrete.
+const SUMMARY_PROMPT = `You are a YouTube video summarizer. Watch the provided video and produce a structured JSON response.
 
 Rules:
 - Summaries must be factual and based only on the video content
+- Each bullet should be one clear, complete sentence
 - Topics should be distinct (not overlapping)
 - Depth ratings reflect how thoroughly the video covers each topic
 - "shallow" = briefly mentioned or surface-level overview
 - "moderate" = explained with some detail and examples
 - "deep" = thoroughly explored with in-depth analysis, examples, or evidence
-- Never start a sentence with "The video", "This video" or "The speaker"; state the point directly
 
 Fields:
-- summary: the key points of the video, one sentence each, about 20 words or fewer
+- summary: the key points of the video, one sentence each
 - topics[].name: a short topic name
 - topics[].depth: how thoroughly the video covers it
-- topics[].context: what the video actually offers on this topic (its examples, evidence, demos or sources), about 15 words or fewer. The depth is shown separately, so don't repeat it or use words like "deeply", "briefly" or "thoroughly"
+- topics[].context: one sentence explaining what the video covers about this topic and how well it is explored
 
-Example of the context style (not content): "Two worked examples and one cited study; no counterarguments."
-
-Produce 3-4 summary bullets and 3-6 topics.`;
+Produce 3-5 summary bullets and 3-8 topics.`;
 
 // Enforced by Gemini's structured output — guarantees shape and the depth enum.
 const SUMMARY_SCHEMA = {

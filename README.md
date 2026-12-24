@@ -18,7 +18,7 @@ GetPeek is a browser extension that shows an AI-generated summary when you hover
 1. Click **Peek** on a YouTube thumbnail, or hold Shift while hovering it (or turn on auto-hover in Options)
 2. GetPeek sends the video URL to Google Gemini, which watches the video directly
 3. A floating card appears with:
-   - **Summary** — 3-4 key points
+   - **Summary** — 3-5 key points
    - **Topics & Depth** — what's discussed and how thoroughly
 4. Keep browsing while long videos process — open the side panel anytime to read finished briefs
 
