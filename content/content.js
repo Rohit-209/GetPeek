@@ -19,6 +19,7 @@ let currentVideoId = null;
 let pendingVideoId = null;
 let hovered = null; // { container, videoId } under the cursor, for Shift-to-peek
 let autoHover = false;
+let cardScrollY = 0; // page scroll position when the card opened
 let currentTitle = '';
 let isPinned = false;
 let isEnrolled = false;
@@ -121,6 +122,7 @@ function startPeek(container, videoId) {
   pendingVideoId = null;
   hidePeekButton();
   currentVideoId = videoId;
+  cardScrollY = window.scrollY;
   currentTitle = extractTitle(container);
   isPinned = false;
   isEnrolled = false;
@@ -200,12 +202,23 @@ function peekAnchor(container) {
 }
 
 function onKeyDown(event) {
+  if (event.key === 'Escape' && currentVideoId) {
+    dismissCardImmediate();
+    return;
+  }
   if (autoHover || event.key !== 'Shift' || event.repeat) return;
   // Don't fire while the user is typing (e.g. capitals in the search box).
   const t = event.target;
   if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
   const target = hovered || peekButtonTarget();
   if (target && target.videoId !== currentVideoId) startPeek(target.container, target.videoId);
+}
+
+// The card is fixed-positioned, so once the page scrolls it no longer sits next
+// to its thumbnail. Close it unless pinned; ignore tiny jitter.
+function onPageScroll() {
+  if (!currentVideoId || isPinned) return;
+  if (Math.abs(window.scrollY - cardScrollY) > 40) dismissCardImmediate();
 }
 
 function handlePeekButtonClick(target) {
@@ -267,6 +280,7 @@ function init() {
   document.addEventListener('keydown', onKeyDown, true);
   // The Peek button is fixed-positioned; drop it rather than let it drift.
   window.addEventListener('scroll', hidePeekButton, { passive: true, capture: true });
+  window.addEventListener('scroll', onPageScroll, { passive: true });
 
   chrome.storage.local.get('settings').then(({ settings }) => {
     autoHover = settings?.autoHover === true;

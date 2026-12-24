@@ -318,6 +318,8 @@ function getCardStyles() {
       width: 380px;
       max-height: 440px;
       overflow-y: auto;
+      /* Scrolling the card's own content shouldn't scroll (and close) the page. */
+      overscroll-behavior: contain;
       background: var(--gp-bg);
       background-image: radial-gradient(120% 60% at 0% 0%, rgba(245, 165, 36, 0.08), transparent 60%);
       color: var(--gp-text);
