@@ -6,6 +6,6 @@
     "capture": "node capture.js"
   },
   "devDependencies": {
-    "playwright": "1.49.1"
+    "playwright": "1.66.1"
   }
 }

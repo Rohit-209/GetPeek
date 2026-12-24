@@ -168,6 +168,17 @@ ${MOCK ? '<div class="draft">Draft · sample summaries</div>' : ''}
       document.getElementById('getpeek-overlay-host').shadowRoot
         .querySelector('.getpeek-bg-indicator')?.remove();
     });
+    // The card scrolls; show the last bullets plus the depth labels, which the
+    // top of a five-bullet summary pushes out of view.
+    await page.evaluate(() => {
+      const root = document.getElementById('getpeek-overlay-host').shadowRoot;
+      const card = root.querySelector('.getpeek-card');
+      const topics = root.querySelectorAll('.getpeek-section')[1];
+      if (topics) {
+        card.scrollTop += topics.getBoundingClientRect().top - card.getBoundingClientRect().top - 170;
+      }
+    });
+    await sleep(300);
     const card = await page.locator('.getpeek-card').boundingBox();
     await page.mouse.move(card.x + card.width - 24, card.y + card.height - 16);
     await sleep(800);

@@ -96,7 +96,7 @@ Certify all three: data is not sold to third parties, not used or transferred fo
 ```
 cd store
 npm install
-npx playwright install chromium
+npx playwright install chromium   # again after any Playwright upgrade
 GEMINI_API_KEY=your-key node capture.js
 ```
 
