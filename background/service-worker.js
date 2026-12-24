@@ -281,23 +281,36 @@ Rules:
 - "moderate" = explained with some detail and examples
 - "deep" = thoroughly explored with in-depth analysis, examples, or evidence
 
-Respond with ONLY valid JSON in this exact format:
-{
-  "summary": [
-    "First key point from the video.",
-    "Second key point from the video.",
-    "Third key point from the video."
-  ],
-  "topics": [
-    {
-      "name": "Topic Name",
-      "depth": "shallow | moderate | deep",
-      "context": "One sentence explaining what the video covers about this topic and how well it is explored."
-    }
-  ]
-}
+Fields:
+- summary: the key points of the video, one sentence each
+- topics[].name: a short topic name
+- topics[].depth: how thoroughly the video covers it
+- topics[].context: one sentence explaining what the video covers about this topic and how well it is explored
 
 Produce 3-5 summary bullets and 3-8 topics.`;
+
+// Enforced by Gemini's structured output — guarantees shape and the depth enum.
+const SUMMARY_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    summary: { type: 'ARRAY', items: { type: 'STRING' } },
+    topics: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          name: { type: 'STRING' },
+          depth: { type: 'STRING', enum: ['shallow', 'moderate', 'deep'] },
+          context: { type: 'STRING' }
+        },
+        required: ['name', 'depth', 'context'],
+        propertyOrdering: ['name', 'depth', 'context']
+      }
+    }
+  },
+  required: ['summary', 'topics'],
+  propertyOrdering: ['summary', 'topics']
+};
 
 async function summarizeWithGemini(videoId, apiKey, model) {
   const modelName = model || DEFAULT_MODEL;
@@ -316,6 +329,7 @@ async function summarizeWithGemini(videoId, apiKey, model) {
     }],
     generationConfig: {
       responseMimeType: 'application/json',
+      responseSchema: SUMMARY_SCHEMA,
       temperature: 0.3,
       maxOutputTokens: 4096,
       mediaResolution: 'MEDIA_RESOLUTION_LOW',
