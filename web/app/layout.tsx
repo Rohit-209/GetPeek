@@ -25,7 +25,13 @@ export const metadata: Metadata = {
   title: "GetPeek — Know the gist. Before you click.",
   description:
     "A Chrome extension that tells you what a YouTube video covers, and how deeply, before you watch it.",
-  metadataBase: new URL("https://getpeek.app"),
+  // Vercel sets this at build time to the project's production domain (its
+  // .vercel.app address, or a custom domain once one is added).
+  metadataBase: new URL(
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : "http://localhost:3000"
+  ),
   openGraph: {
     title: "GetPeek — Know the gist. Before you click.",
     description:
