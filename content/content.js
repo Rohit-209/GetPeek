@@ -91,11 +91,17 @@ function extractTitle(container) {
 }
 
 function findThumbnailContainer(target) {
+  // Outermost tile wrappers first, so the container includes the title row.
+  // yt-lockup-view-model / ytm-shorts-lockup-view-model are YouTube's newer
+  // tiles (watch-page sidebar, playlists incl. Watch Later, Shorts shelves).
   const selectors = [
     'ytd-rich-item-renderer',
     'ytd-rich-grid-media',
     'ytd-compact-video-renderer',
     'ytd-video-renderer',
+    'ytd-playlist-video-renderer',
+    'yt-lockup-view-model',
+    'ytm-shorts-lockup-view-model',
     'ytd-playlist-thumbnail',
     'ytd-thumbnail'
   ];
