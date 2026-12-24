@@ -9,6 +9,7 @@
 const HOVER_DELAY = 800;
 const HIDE_DELAY = 200;
 const BG_ENROLL_AFTER = 10000;
+const REQUEST_TIMEOUT = 160000; // just above the worker's 150s summarize deadline
 
 let hoverTimer = null;
 let hideTimer = null;
@@ -172,7 +173,7 @@ async function requestSummary(videoId, anchorElement) {
     if (!pending) {
       pending = Promise.race([
         chrome.runtime.sendMessage({ type: 'SUMMARIZE', videoId, title: currentTitle }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 130000))
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), REQUEST_TIMEOUT))
       ]).finally(() => inflight.delete(videoId));
       inflight.set(videoId, pending);
     }

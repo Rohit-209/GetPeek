@@ -311,6 +311,7 @@ function resetBadge() {
 
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_MODEL = 'gemini-2.5-flash-lite';
+const SUMMARIZE_DEADLINE_MS = 150000; // content.js REQUEST_TIMEOUT must exceed this
 
 const SUMMARY_PROMPT = `You are a YouTube video summarizer. Watch the provided video and produce a structured JSON response.
 
@@ -381,6 +382,8 @@ async function summarizeWithGemini(videoId, apiKey, model) {
 
   log('Calling Gemini', modelName, '...');
   const RETRY_DELAYS_MS = [1000, 3000];
+  // Total budget across attempts; the content script waits slightly longer.
+  const deadline = Date.now() + SUMMARIZE_DEADLINE_MS;
   let response;
   for (let attempt = 0; ; attempt++) {
     try {
@@ -388,7 +391,7 @@ async function summarizeWithGemini(videoId, apiKey, model) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
-      }, 120000);
+      }, Math.min(120000, deadline - Date.now()));
     } catch (err) {
       if (err.name === 'AbortError') {
         throw new Error('Video took too long to process. Try a shorter video.');
@@ -397,7 +400,9 @@ async function summarizeWithGemini(videoId, apiKey, model) {
     }
     if (response.ok) break;
     // Retry transient server errors (overloaded / unavailable / gateway).
-    if ([500, 502, 503, 504].includes(response.status) && attempt < RETRY_DELAYS_MS.length) {
+    // Only retry if a fresh attempt still has a realistic amount of time left.
+    if ([500, 502, 503, 504].includes(response.status) && attempt < RETRY_DELAYS_MS.length &&
+        deadline - Date.now() - RETRY_DELAYS_MS[attempt] > 30000) {
       warn('Gemini', response.status, '— retrying in', RETRY_DELAYS_MS[attempt], 'ms');
       await new Promise(r => setTimeout(r, RETRY_DELAYS_MS[attempt]));
       continue;
