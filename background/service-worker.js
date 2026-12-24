@@ -133,6 +133,9 @@ function fetchWithTimeout(url, options = {}, timeout = 30000) {
 
 const CACHE_PREFIX = 'cache_';
 const DEFAULT_CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
+// Bump whenever SUMMARY_PROMPT or SUMMARY_SCHEMA changes, so summaries made
+// with the old prompt aren't served from cache for up to a week.
+const SUMMARY_VERSION = 2;
 
 async function getSettings() {
   const result = await chrome.storage.local.get('settings');
@@ -147,7 +150,7 @@ async function getCachedSummary(videoId) {
 
   const settings = await getSettings();
   const maxAge = settings.cacheMaxAge || DEFAULT_CACHE_MAX_AGE;
-  if (Date.now() - entry.cachedAt > maxAge) {
+  if (entry.v !== SUMMARY_VERSION || Date.now() - entry.cachedAt > maxAge) {
     await chrome.storage.local.remove(key);
     return null;
   }
@@ -157,7 +160,7 @@ async function getCachedSummary(videoId) {
 async function setCachedSummary(videoId, data) {
   const key = CACHE_PREFIX + videoId;
   await chrome.storage.local.set({
-    [key]: { data, cachedAt: Date.now() }
+    [key]: { data, cachedAt: Date.now(), v: SUMMARY_VERSION }
   });
 }
 
