@@ -6,6 +6,7 @@ const apiKeyInput = document.getElementById('apiKey');
 const toggleKeyBtn = document.getElementById('toggleKey');
 const modelSelect = document.getElementById('model');
 const panelModeSelect = document.getElementById('panelMode');
+const autoHoverToggle = document.getElementById('autoHover');
 const saveBtn = document.getElementById('saveBtn');
 const openPanelBtn = document.getElementById('openPanelBtn');
 const saveStatus = document.getElementById('saveStatus');
@@ -31,6 +32,7 @@ async function loadSettings() {
     modelSelect.value = settings.model;
   }
   panelModeSelect.value = settings.panelMode || 'sidepanel';
+  autoHoverToggle.checked = settings.autoHover === true;
 
   // Reset counter if new day
   const today = new Date().toISOString().slice(0, 10);
@@ -57,10 +59,14 @@ toggleKeyBtn.addEventListener('click', () => {
 
 // Save settings
 saveBtn.addEventListener('click', async () => {
+  // Merge so settings without a field here (e.g. cacheMaxAge) survive a save.
+  const { settings: existing = {} } = await chrome.storage.local.get('settings');
   const settings = {
+    ...existing,
     geminiApiKey: apiKeyInput.value.trim(),
     model: modelSelect.value,
-    panelMode: panelModeSelect.value
+    panelMode: panelModeSelect.value,
+    autoHover: autoHoverToggle.checked
   };
 
   await chrome.storage.local.set({ settings });

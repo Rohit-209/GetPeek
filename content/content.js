@@ -17,6 +17,8 @@ let enrollTimer = null;
 
 let currentVideoId = null;
 let pendingVideoId = null;
+let hovered = null; // { container, videoId } under the cursor, for Shift-to-peek
+let autoHover = false;
 let currentTitle = '';
 let isPinned = false;
 let isEnrolled = false;
@@ -105,6 +107,26 @@ function findThumbnailContainer(target) {
   return null;
 }
 
+function startPeek(container, videoId) {
+  // Moving onto the Peek button counts as leaving the thumbnail and schedules
+  // a hide; don't let that close the card we're about to open.
+  cancelHide();
+  clearTimeout(hoverTimer);
+  pendingVideoId = null;
+  hidePeekButton();
+  currentVideoId = videoId;
+  currentTitle = extractTitle(container);
+  isPinned = false;
+  isEnrolled = false;
+  clearTimeout(enrollTimer);
+
+  enrollTimer = setTimeout(() => {
+    if (currentVideoId === videoId) enrollInBackground(videoId, currentTitle);
+  }, BG_ENROLL_AFTER);
+
+  requestSummary(videoId, container);
+}
+
 function onThumbnailEnter(event) {
   const container = findThumbnailContainer(event.target);
   if (!container) return;
@@ -112,8 +134,17 @@ function onThumbnailEnter(event) {
   const videoId = extractVideoId(container);
   if (!videoId) return;
 
+  hovered = { container, videoId };
+
   if (videoId === currentVideoId) {
     cancelHide();
+    return;
+  }
+
+  // Manual mode: Shift-hover peeks immediately, otherwise offer the button.
+  if (!autoHover) {
+    if (event.shiftKey) startPeek(container, videoId);
+    else showPeekButton(peekAnchor(container), { container, videoId });
     return;
   }
 
@@ -123,21 +154,7 @@ function onThumbnailEnter(event) {
 
   clearTimeout(hoverTimer);
   pendingVideoId = videoId;
-
-  hoverTimer = setTimeout(() => {
-    pendingVideoId = null;
-    currentVideoId = videoId;
-    currentTitle = extractTitle(container);
-    isPinned = false;
-    isEnrolled = false;
-    clearTimeout(enrollTimer);
-
-    enrollTimer = setTimeout(() => {
-      if (currentVideoId === videoId) enrollInBackground(videoId, currentTitle);
-    }, BG_ENROLL_AFTER);
-
-    requestSummary(videoId, container);
-  }, HOVER_DELAY);
+  hoverTimer = setTimeout(() => startPeek(container, videoId), HOVER_DELAY);
 }
 
 function onThumbnailLeave(event) {
@@ -147,9 +164,33 @@ function onThumbnailLeave(event) {
   const related = event.relatedTarget;
   if (related && container.contains(related)) return;
 
+  hovered = null;
   clearTimeout(hoverTimer);
   pendingVideoId = null;
+  schedulePeekButtonHide();
   scheduleHide();
+}
+
+// The thumbnail image itself, so the Peek button sits on the picture rather
+// than on the whole tile (which includes title and channel rows).
+function peekAnchor(container) {
+  const thumb = container.matches('ytd-thumbnail')
+    ? container
+    : container.querySelector('ytd-thumbnail, yt-thumbnail-view-model, a#thumbnail');
+  return thumb && thumb.getBoundingClientRect().width > 0 ? thumb : container;
+}
+
+function onKeyDown(event) {
+  if (autoHover || event.key !== 'Shift' || event.repeat) return;
+  // Don't fire while the user is typing (e.g. capitals in the search box).
+  const t = event.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  const target = hovered || peekButtonTarget();
+  if (target && target.videoId !== currentVideoId) startPeek(target.container, target.videoId);
+}
+
+function handlePeekButtonClick(target) {
+  if (target) startPeek(target.container, target.videoId);
 }
 
 function enrollInBackground(videoId, title) {
@@ -204,13 +245,29 @@ function init() {
   createOverlay();
   document.addEventListener('mouseover', onThumbnailEnter, true);
   document.addEventListener('mouseout', onThumbnailLeave, true);
+  document.addEventListener('keydown', onKeyDown, true);
+  // The Peek button is fixed-positioned; drop it rather than let it drift.
+  window.addEventListener('scroll', hidePeekButton, { passive: true, capture: true });
+
+  chrome.storage.local.get('settings').then(({ settings }) => {
+    autoHover = settings?.autoHover === true;
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes.settings) return;
+    autoHover = changes.settings.newValue?.autoHover === true;
+    clearTimeout(hoverTimer);
+    pendingVideoId = null;
+    hidePeekButton();
+  });
 
   window.addEventListener('yt-navigate-finish', () => {
     cancelHide();
     resetHoverState();
     hideOverlay();
+    hidePeekButton();
     clearTimeout(hoverTimer);
     pendingVideoId = null;
+    hovered = null;
   });
 
   if (window.__GETPEEK_DEBUG) console.log('[GetPeek] Content script ready.');

@@ -7,6 +7,9 @@
 let shadowHost = null;
 let shadowRoot = null;
 let cardEl = null;
+let peekBtnEl = null;
+let peekTarget = null;
+let peekHideTimer = null;
 
 /**
  * Create the Shadow DOM host and inject styles.
@@ -56,6 +59,55 @@ function createOverlay() {
     }
   });
   shadowRoot.appendChild(cardEl);
+
+  // Peek button — shown on the hovered thumbnail when auto-hover is off.
+  peekBtnEl = document.createElement('button');
+  peekBtnEl.type = 'button';
+  peekBtnEl.className = 'getpeek-peek-btn';
+  peekBtnEl.title = 'Summarize this video (or hold Shift while hovering)';
+  peekBtnEl.setAttribute('aria-label', 'Summarize this video with GetPeek');
+  peekBtnEl.innerHTML = `<span class="getpeek-mark" aria-hidden="true"></span><span>Peek</span>`;
+  peekBtnEl.style.display = 'none';
+  peekBtnEl.addEventListener('mouseenter', () => clearTimeout(peekHideTimer));
+  peekBtnEl.addEventListener('mouseleave', () => schedulePeekButtonHide());
+  peekBtnEl.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    handlePeekButtonClick(peekTarget);
+  });
+  shadowRoot.appendChild(peekBtnEl);
+}
+
+/**
+ * Show the Peek button at the top-left of a thumbnail. `target` is the
+ * { container, videoId } handed back to content.js on click.
+ */
+function showPeekButton(anchorElement, target) {
+  if (!peekBtnEl) return;
+  clearTimeout(peekHideTimer);
+  if (peekButtonTarget()?.videoId === target.videoId) return;
+  peekTarget = target;
+  const rect = anchorElement.getBoundingClientRect();
+  peekBtnEl.style.left = `${rect.left + 8}px`;
+  peekBtnEl.style.top = `${rect.top + 8}px`;
+  peekBtnEl.style.display = 'inline-flex';
+}
+
+// Short delay so the cursor can travel from the thumbnail onto the button.
+function schedulePeekButtonHide() {
+  clearTimeout(peekHideTimer);
+  peekHideTimer = setTimeout(hidePeekButton, 150);
+}
+
+function hidePeekButton() {
+  clearTimeout(peekHideTimer);
+  if (!peekBtnEl) return;
+  peekBtnEl.style.display = 'none';
+  peekTarget = null;
+}
+
+function peekButtonTarget() {
+  return peekBtnEl && peekBtnEl.style.display !== 'none' ? peekTarget : null;
 }
 
 /**
@@ -279,6 +331,47 @@ function getCardStyles() {
       box-sizing: border-box;
       pointer-events: auto;
       -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sits on top of a thumbnail image, so it stays dark in both themes. */
+    .getpeek-peek-btn {
+      position: fixed;
+      pointer-events: auto;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px 5px 8px;
+      border-radius: 999px;
+      background: rgba(20, 17, 13, 0.82);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(245, 165, 36, 0.35);
+      color: #f1ece2;
+      font: 600 12px/1 -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+
+    .getpeek-peek-btn:hover {
+      background: rgba(20, 17, 13, 0.94);
+      border-color: rgba(245, 165, 36, 0.65);
+    }
+
+    .getpeek-peek-btn:active {
+      transform: translateY(1px);
+    }
+
+    .getpeek-peek-btn:focus-visible {
+      outline: 2px solid #f5a524;
+      outline-offset: 2px;
+    }
+
+    .getpeek-peek-btn .getpeek-mark {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
     }
 
     .getpeek-card::-webkit-scrollbar {
