@@ -355,3 +355,46 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 139, 124, 0.45);
 }
+
+.sp-card-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+  margin: -4px -6px 0 0;
+}
+
+.sp-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+
+.sp-card:hover .sp-icon-btn,
+.sp-icon-btn:focus-visible {
+  opacity: 1;
+}
+
+.sp-icon-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.sp-icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.sp-icon-btn.sp-copied {
+  color: var(--deep);
+  opacity: 1;
+}

@@ -2,18 +2,29 @@ const listEl = document.getElementById('list');
 const emptyEl = document.getElementById('empty');
 const clearBtn = document.getElementById('clearBtn');
 
+const DEPTHS = ['shallow', 'moderate', 'deep'];
+
+// videoId -> { el, signature } so re-renders reuse unchanged cards instead of
+// rebuilding them (which reloads every thumbnail and flickers).
+const rendered = new Map();
+
 function escapeHtml(str) {
   const div = document.createElement('div');
   div.textContent = str == null ? '' : String(str);
   return div.innerHTML;
 }
 
-function depthClass(depth) {
-  if (depth === 'deep' || depth === 'moderate' || depth === 'shallow') {
-    return `sp-depth-${depth}`;
-  }
-  return 'sp-depth-shallow';
+function depthOf(topic) {
+  return DEPTHS.includes(topic.depth) ? topic.depth : 'shallow';
 }
+
+function capitalize(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+const copySvg = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+const checkSvg = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+const deleteSvg = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
 
 function renderEntry(entry) {
   const card = document.createElement('div');
@@ -35,12 +46,12 @@ function renderEntry(entry) {
       .join('');
     const topicsHtml = (entry.data.topics || [])
       .map((t) => {
-        const label = (t.depth || '').charAt(0).toUpperCase() + (t.depth || '').slice(1);
+        const depth = depthOf(t);
         return `
           <div class="sp-topic">
             <div class="sp-topic-head">
               <span class="sp-topic-name">${escapeHtml(t.name)}</span>
-              <span class="sp-depth ${depthClass(t.depth)}">${escapeHtml(label)}</span>
+              <span class="sp-depth sp-depth-${depth}">${capitalize(depth)}</span>
             </div>
             <p class="sp-topic-ctx">${escapeHtml(t.context)}</p>
           </div>
@@ -59,17 +70,39 @@ function renderEntry(entry) {
     `;
   }
 
+  const copyBtn = entry.status === 'done' && entry.data
+    ? `<button class="sp-icon-btn sp-copy" title="Copy as Markdown" aria-label="Copy as Markdown">${copySvg}</button>`
+    : '';
+
   card.innerHTML = `
     <div class="sp-card-head">
       <img class="sp-thumb" src="${escapeHtml(thumbUrl)}" alt="" />
       <div class="sp-meta">
         <a class="sp-vtitle" href="${escapeHtml(watchUrl)}" target="_blank" rel="noopener">${escapeHtml(title)}</a>
-        <div class="sp-status">${escapeHtml(timeAgo(entry.completedAt || entry.startedAt))}</div>
+        <div class="sp-status sp-time" data-ts="${entry.completedAt || entry.startedAt || ''}">${escapeHtml(timeAgo(entry.completedAt || entry.startedAt))}</div>
+      </div>
+      <div class="sp-card-actions">
+        ${copyBtn}
+        <button class="sp-icon-btn sp-delete" title="Remove" aria-label="Remove from list">${deleteSvg}</button>
       </div>
     </div>
     ${bodyHtml}
   `;
   return card;
+}
+
+function toMarkdown(entry) {
+  const lines = [
+    `## ${entry.title || 'YouTube video'}`,
+    `https://www.youtube.com/watch?v=${entry.videoId}`,
+    '',
+    '**Summary**',
+    ...(entry.data.summary || []).map((p) => `- ${p}`),
+    '',
+    '**Topics & depth**',
+    ...(entry.data.topics || []).map((t) => `- **${t.name}** (${depthOf(t)}): ${t.context}`)
+  ];
+  return lines.join('\n');
 }
 
 function timeAgo(ts) {
@@ -85,18 +118,47 @@ function timeAgo(ts) {
   return `${d}d ago`;
 }
 
+let currentHistory = [];
+
 function render(history) {
-  listEl.querySelectorAll('.sp-card').forEach((n) => n.remove());
-  if (!history || history.length === 0) {
+  currentHistory = history || [];
+  if (currentHistory.length === 0) {
+    rendered.forEach(({ el }) => el.remove());
+    rendered.clear();
     emptyEl.style.display = 'block';
     return;
   }
   emptyEl.style.display = 'none';
-  const sorted = [...history].sort(
+
+  const sorted = [...currentHistory].sort(
     (a, b) => (b.completedAt || b.startedAt || 0) - (a.completedAt || a.startedAt || 0)
   );
+  const keep = new Set();
   for (const entry of sorted) {
-    listEl.appendChild(renderEntry(entry));
+    keep.add(entry.videoId);
+    const signature = `${entry.status}|${entry.completedAt || entry.startedAt}|${entry.title}`;
+    let item = rendered.get(entry.videoId);
+    if (!item || item.signature !== signature) {
+      const el = renderEntry(entry);
+      if (item) item.el.replaceWith(el);
+      item = { el, signature };
+      rendered.set(entry.videoId, item);
+    }
+    // appendChild moves existing nodes into sorted order without re-creating them.
+    listEl.appendChild(item.el);
+  }
+  for (const [videoId, { el }] of rendered) {
+    if (!keep.has(videoId)) {
+      el.remove();
+      rendered.delete(videoId);
+    }
+  }
+}
+
+function refreshTimes() {
+  for (const el of listEl.querySelectorAll('.sp-time')) {
+    const ts = Number(el.dataset.ts);
+    if (ts) el.textContent = timeAgo(ts);
   }
 }
 
@@ -105,17 +167,63 @@ async function loadAndRender() {
   render(history || []);
 }
 
+function resetBadge() {
+  chrome.runtime.sendMessage({ type: 'RESET_BADGE' }).catch(() => {});
+}
+
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg && msg.type === 'HISTORY_UPDATED') {
     render(msg.history || []);
+    // Already looking at it — don't count new briefs as unseen.
+    if (document.visibilityState === 'visible') resetBadge();
+  }
+});
+
+listEl.addEventListener('click', async (e) => {
+  const card = e.target.closest('.sp-card');
+  if (!card) return;
+  const videoId = card.dataset.videoId;
+
+  const del = e.target.closest('.sp-delete');
+  if (del) {
+    card.remove();
+    rendered.delete(videoId);
+    if (!listEl.querySelector('.sp-card')) emptyEl.style.display = 'block';
+    chrome.runtime.sendMessage({ type: 'DELETE_HISTORY', videoId }).catch(() => {});
+    return;
+  }
+
+  const copy = e.target.closest('.sp-copy');
+  if (copy) {
+    const entry = currentHistory.find((h) => h.videoId === videoId);
+    if (!entry || !entry.data) return;
+    try {
+      await navigator.clipboard.writeText(toMarkdown(entry));
+      copy.innerHTML = checkSvg;
+      copy.classList.add('sp-copied');
+      setTimeout(() => {
+        copy.innerHTML = copySvg;
+        copy.classList.remove('sp-copied');
+      }, 1500);
+    } catch (err) {
+      copy.title = "Couldn't copy";
+    }
   }
 });
 
 clearBtn.addEventListener('click', async () => {
   await chrome.runtime.sendMessage({ type: 'CLEAR_HISTORY' }).catch(() => {});
-  chrome.runtime.sendMessage({ type: 'RESET_BADGE' }).catch(() => {});
+  resetBadge();
   render([]);
 });
 
-chrome.runtime.sendMessage({ type: 'RESET_BADGE' }).catch(() => {});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    resetBadge();
+    refreshTimes();
+  }
+});
+setInterval(refreshTimes, 60000);
+
+resetBadge();
 loadAndRender();

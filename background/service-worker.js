@@ -275,6 +275,15 @@ function clearHistory() {
   return serialized(() => saveHistory([]));
 }
 
+function deleteHistoryEntry(videoId) {
+  // Forget the enrollment too, or an in-flight summary would re-add it.
+  enrolled.delete(videoId);
+  return serialized(async () => {
+    const history = await getHistory();
+    return saveHistory(history.filter(h => h.videoId !== videoId));
+  });
+}
+
 // Nothing is in flight when the worker (re)starts, so any 'loading' entry was
 // orphaned by a previous worker being terminated mid-request.
 serialized(async () => {
@@ -530,6 +539,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'ENROLL_HISTORY') {
     handleEnroll(message)
       .then(sendResponse)
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+
+  if (message.type === 'DELETE_HISTORY') {
+    deleteHistoryEntry(message.videoId)
+      .then(() => sendResponse({ ok: true }))
       .catch(() => sendResponse({ ok: false }));
     return true;
   }
