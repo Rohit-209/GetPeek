@@ -264,7 +264,8 @@ function bumpBadge() {
     const { unseen = 0 } = await chrome.storage.session.get('unseen');
     await chrome.storage.session.set({ unseen: unseen + 1 });
     chrome.action.setBadgeText({ text: String(unseen + 1) }).catch(() => {});
-    chrome.action.setBadgeBackgroundColor({ color: '#7c3aed' }).catch(() => {});
+    chrome.action.setBadgeBackgroundColor({ color: '#f5a524' }).catch(() => {});
+    chrome.action.setBadgeTextColor?.({ color: '#14110d' }).catch(() => {});
   });
 }
 
