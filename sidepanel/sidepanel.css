@@ -68,7 +68,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 18px;
+  /* Same content column as .sp-list when opened as a wide window or tab. */
+  padding: 14px max(18px, calc((100% - 720px) / 2 + 4px));
   border-bottom: 1px solid var(--divider);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(10px);
@@ -117,7 +118,9 @@ body {
 .sp-list {
   flex: 1;
   overflow-y: auto;
-  padding: 14px;
+  /* In a real side panel this is just 14px; opened as a window or tab
+     (Arc's fallback), cap the readable column at 720px and centre it. */
+  padding: 14px max(14px, calc((100% - 720px) / 2));
   display: flex;
   flex-direction: column;
   gap: 12px;
