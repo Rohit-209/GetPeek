@@ -66,7 +66,7 @@ function createOverlay() {
   peekBtnEl.className = 'getpeek-peek-btn';
   peekBtnEl.title = 'Summarize this video (or hold Shift while hovering)';
   peekBtnEl.setAttribute('aria-label', 'Summarize this video with GetPeek');
-  peekBtnEl.innerHTML = `<span class="getpeek-mark" aria-hidden="true"></span><span>Peek</span>`;
+  peekBtnEl.innerHTML = `${MARK_SVG}<span>Peek</span>`;
   peekBtnEl.style.display = 'none';
   peekBtnEl.addEventListener('mouseenter', () => clearTimeout(peekHideTimer));
   peekBtnEl.addEventListener('mouseleave', () => schedulePeekButtonHide());
@@ -129,7 +129,7 @@ function showBackgroundIndicator() {
   if (cardEl.querySelector('.getpeek-bg-indicator')) return;
   const indicator = document.createElement('div');
   indicator.className = 'getpeek-bg-indicator';
-  indicator.innerHTML = `<span>✓</span><span>Saved to side panel — keep browsing</span>`;
+  indicator.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Added to the side panel. Keep browsing.</span>`;
   const header = cardEl.querySelector('.getpeek-header');
   if (header && header.nextSibling) {
     cardEl.insertBefore(indicator, header.nextSibling);
@@ -209,7 +209,7 @@ function renderCard(state) {
   const headerHtml = `
     <div class="getpeek-header">
       <span class="getpeek-logo">
-        <span class="getpeek-mark" aria-hidden="true"></span>
+        ${MARK_SVG}
         <span class="getpeek-wordmark">GetPeek</span>
       </span>
       <div class="getpeek-actions">
@@ -225,7 +225,8 @@ function renderCard(state) {
       ${headerHtml}
       <div class="getpeek-loading">
         <div class="getpeek-spinner"></div>
-        <span>Summarizing video...</span>
+        <span>Summarizing…</span>
+        <span class="getpeek-loading-note">Long videos can take up to a minute.</span>
       </div>
     `;
     return;
@@ -235,7 +236,7 @@ function renderCard(state) {
     cardEl.innerHTML = `
       ${headerHtml}
       <div class="getpeek-error">
-        <span class="getpeek-error-icon">⚠</span>
+        <svg class="getpeek-error-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
         <span>${escapeHtml(state.error)}</span>
       </div>
     `;
@@ -276,14 +277,16 @@ function renderCard(state) {
     </div>
 
     <div class="getpeek-section">
-      <h3 class="getpeek-section-title">Topics & Depth</h3>
-      <p class="getpeek-recommendation-intro">If you're interested in these topics, here's how thoroughly they're covered:</p>
+      <h3 class="getpeek-section-title">Topics &amp; depth</h3>
       <div class="getpeek-topics">${topicsHtml}</div>
     </div>
   `;
 }
 
 const DEPTHS = ['shallow', 'moderate', 'deep'];
+
+// Flat eye glyph from the extension icon; colored via currentColor.
+const MARK_SVG = '<svg class="getpeek-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M4 20Q20 4 36 20Q20 36 4 20Z" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="20" cy="20" r="6.5" fill="currentColor"/></svg>';
 
 function escapeHtml(str) {
   const div = document.createElement('div');
@@ -305,9 +308,7 @@ function getCardStyles() {
       --gp-accent-border: rgba(245, 165, 36, 0.28);
       --gp-divider: rgba(255, 240, 220, 0.07);
       --gp-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(245, 165, 36, 0.06);
-      --gp-shallow: #f5c451;
-      --gp-moderate: #6aa9ff;
-      --gp-deep: #4ade80;
+      --gp-on-accent: #1a1208;
       --gp-danger: #fca5a5;
       --gp-danger-bg: rgba(239, 68, 68, 0.1);
       --gp-danger-border: rgba(239, 68, 68, 0.22);
@@ -321,7 +322,6 @@ function getCardStyles() {
       /* Scrolling the card's own content shouldn't scroll (and close) the page. */
       overscroll-behavior: contain;
       background: var(--gp-bg);
-      background-image: radial-gradient(120% 60% at 0% 0%, rgba(245, 165, 36, 0.08), transparent 60%);
       color: var(--gp-text);
       border: 1px solid var(--gp-divider);
       border-radius: 14px;
@@ -371,9 +371,9 @@ function getCardStyles() {
     }
 
     .getpeek-peek-btn .getpeek-mark {
-      width: 10px;
-      height: 10px;
-      border-radius: 3px;
+      width: 13px;
+      height: 13px;
+      color: #f5a524;
     }
 
     .getpeek-card::-webkit-scrollbar {
@@ -406,11 +406,9 @@ function getCardStyles() {
     }
 
     .getpeek-mark {
-      width: 14px;
-      height: 14px;
-      border-radius: 4px;
-      background: linear-gradient(135deg, #fbbf4a 0%, #f0851a 100%);
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(245, 165, 36, 0.2);
+      width: 16px;
+      height: 16px;
+      color: var(--gp-accent);
       flex-shrink: 0;
     }
 
@@ -497,11 +495,9 @@ function getCardStyles() {
       color: #a7f0ba;
     }
 
-    .getpeek-bg-indicator span:first-child {
+    .getpeek-bg-indicator svg {
+      flex-shrink: 0;
       color: #4ade80;
-      font-weight: 700;
-      font-size: 13px;
-      line-height: 1;
     }
 
     .getpeek-loading {
@@ -539,8 +535,7 @@ function getCardStyles() {
 
     .getpeek-error-icon {
       flex-shrink: 0;
-      font-size: 16px;
-      line-height: 1;
+      margin-top: 2px;
     }
 
     .getpeek-section {
@@ -589,10 +584,11 @@ function getCardStyles() {
       margin-bottom: 0;
     }
 
-    .getpeek-recommendation-intro {
-      font-size: 12px;
+    .getpeek-loading-note {
+      margin-top: -8px;
+      font-size: 11.5px;
       color: var(--gp-muted);
-      margin: 0 0 10px 0;
+      opacity: 0.8;
     }
 
     .getpeek-topics {
@@ -638,19 +634,21 @@ function getCardStyles() {
       flex-shrink: 0;
     }
 
+    /* One amber scale, faint to solid, so depth reads as a single measure. */
     .getpeek-depth-shallow {
-      background: rgba(245, 196, 81, 0.14);
-      color: var(--gp-shallow);
+      background: transparent;
+      box-shadow: inset 0 0 0 1px var(--gp-divider);
+      color: var(--gp-muted);
     }
 
     .getpeek-depth-moderate {
-      background: rgba(106, 169, 255, 0.14);
-      color: var(--gp-moderate);
+      background: var(--gp-accent-soft);
+      color: var(--gp-accent);
     }
 
     .getpeek-depth-deep {
-      background: rgba(74, 222, 128, 0.14);
-      color: var(--gp-deep);
+      background: var(--gp-accent);
+      color: var(--gp-on-accent);
     }
 
     .getpeek-topic-context {
@@ -673,16 +671,10 @@ function getCardStyles() {
         --gp-accent-border: rgba(194, 113, 12, 0.22);
         --gp-divider: rgba(28, 24, 19, 0.08);
         --gp-shadow: 0 12px 32px rgba(28, 24, 19, 0.12), 0 0 0 1px rgba(194, 113, 12, 0.06);
-        --gp-shallow: #b45309;
-        --gp-moderate: #1d4ed8;
-        --gp-deep: #15803d;
+        --gp-on-accent: #ffffff;
         --gp-danger: #b91c1c;
         --gp-danger-bg: rgba(239, 68, 68, 0.06);
         --gp-danger-border: rgba(239, 68, 68, 0.18);
-      }
-
-      .getpeek-card {
-        background-image: radial-gradient(120% 60% at 0% 0%, rgba(245, 165, 36, 0.05), transparent 60%);
       }
 
       .getpeek-icon-btn:hover {
@@ -695,7 +687,7 @@ function getCardStyles() {
         color: #15803d;
       }
 
-      .getpeek-bg-indicator span:first-child {
+      .getpeek-bg-indicator svg {
         color: #16a34a;
       }
     }

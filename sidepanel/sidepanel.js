@@ -64,7 +64,7 @@ function renderEntry(entry) {
         <ul class="sp-summary">${summaryHtml}</ul>
       </div>
       <div>
-        <h3 class="sp-section-title">Topics & Depth</h3>
+        <h3 class="sp-section-title">Topics &amp; depth</h3>
         <div class="sp-topics">${topicsHtml}</div>
       </div>
     `;

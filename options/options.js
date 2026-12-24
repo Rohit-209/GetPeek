@@ -180,10 +180,15 @@ async function loadSettings() {
   refreshModels(settings.geminiApiKey).then(renderQuota);
 }
 
+const EYE_SVG = toggleKeyBtn.innerHTML;
+const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.16 3.19M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M14.12 14.12A3 3 0 1 1 9.88 9.88"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+
 toggleKeyBtn.addEventListener('click', () => {
-  const isPassword = apiKeyInput.type === 'password';
-  apiKeyInput.type = isPassword ? 'text' : 'password';
-  toggleKeyBtn.textContent = isPassword ? '🙈' : '👁';
+  const show = apiKeyInput.type === 'password';
+  apiKeyInput.type = show ? 'text' : 'password';
+  toggleKeyBtn.innerHTML = show ? EYE_OFF_SVG : EYE_SVG;
+  toggleKeyBtn.title = show ? 'Hide key' : 'Show key';
+  toggleKeyBtn.setAttribute('aria-label', toggleKeyBtn.title);
 });
 
 modelSelect.addEventListener('change', renderQuota);
