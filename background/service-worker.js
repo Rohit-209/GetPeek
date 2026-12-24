@@ -135,7 +135,7 @@ const CACHE_PREFIX = 'cache_';
 const DEFAULT_CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
 // Bump whenever SUMMARY_PROMPT or SUMMARY_SCHEMA changes, so summaries made
 // with the old prompt aren't served from cache for up to a week.
-const SUMMARY_VERSION = 3;
+const SUMMARY_VERSION = 4;
 
 async function getSettings() {
   const result = await chrome.storage.local.get('settings');
@@ -387,7 +387,7 @@ Fields:
 - summary: the key points of the video, one sentence each
 - topics[].name: a short topic name
 - topics[].depth: how thoroughly the video covers it
-- topics[].context: one sentence explaining what the video covers about this topic and how well it is explored
+- topics[].context: one sentence explaining what the video covers about this topic: the specific points, examples, evidence or demonstrations it uses. The depth is already shown as a separate label, so don't restate it (avoid words like "deeply", "moderately", "briefly" or "thoroughly")
 
 Produce 3-5 summary bullets and 3-8 topics.`;
 
