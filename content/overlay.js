@@ -193,14 +193,16 @@ function renderCard(state) {
   const { data } = state;
   if (!data) return;
 
-  const summaryHtml = data.summary
+  const summaryHtml = (data.summary || [])
     .map(point => `<li>${escapeHtml(point)}</li>`)
     .join('');
 
-  const topicsHtml = data.topics
+  const topicsHtml = (data.topics || [])
     .map(topic => {
-      const depthClass = `getpeek-depth-${topic.depth}`;
-      const depthLabel = topic.depth.charAt(0).toUpperCase() + topic.depth.slice(1);
+      // depth comes from model output — whitelist it, never interpolate raw.
+      const depth = DEPTHS.includes(topic.depth) ? topic.depth : 'shallow';
+      const depthClass = `getpeek-depth-${depth}`;
+      const depthLabel = depth.charAt(0).toUpperCase() + depth.slice(1);
       return `
         <div class="getpeek-topic">
           <div class="getpeek-topic-header">
@@ -229,9 +231,11 @@ function renderCard(state) {
   `;
 }
 
+const DEPTHS = ['shallow', 'moderate', 'deep'];
+
 function escapeHtml(str) {
   const div = document.createElement('div');
-  div.textContent = str;
+  div.textContent = str == null ? '' : String(str);
   return div.innerHTML;
 }
 
