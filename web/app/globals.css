@@ -1,0 +1,59 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #14110d;
+  --bg-deep: #0c0a07;
+  --fg: #fdfbf7;
+  --fg-dim: rgba(253, 251, 247, 0.62);
+  --fg-faint: rgba(253, 251, 247, 0.32);
+  --amber: #f5a524;
+  --amber-light: #fbbf4a;
+  --amber-deep: #ef7a14;
+  --rule: rgba(253, 251, 247, 0.08);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--amber);
+  color: var(--bg);
+}
+
+/* Editorial rule lines */
+.rule {
+  border-color: var(--rule);
+}
+
+/* Numeric "running" effect for monospace counters */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth scrolling for snap sections */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Custom underline for editorial links */
+.editorial-link {
+  background-image: linear-gradient(var(--amber), var(--amber));
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+  transition: background-size 240ms ease;
+}
+
+.editorial-link:hover {
+  background-size: 100% 2px;
+}
