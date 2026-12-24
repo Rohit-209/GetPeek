@@ -81,7 +81,7 @@ GetPeek is open source (MIT): github.com/Rohit-209/GetPeek
 
 Certify all three: data is not sold to third parties, not used or transferred for purposes unrelated to the single purpose, and not used to determine creditworthiness or for lending.
 
-**Privacy policy URL:** `https://github.com/Rohit-209/GetPeek/blob/main/PRIVACY.md` until the site is deployed, then `https://<site>/privacy`.
+**Privacy policy URL:** `https://getpeek-two.vercel.app/privacy` (the GitHub copy at `https://github.com/Rohit-209/GetPeek/blob/main/PRIVACY.md` works too).
 
 ## Distribution tab
 
