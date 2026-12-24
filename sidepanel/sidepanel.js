@@ -112,7 +112,7 @@ chrome.runtime.onMessage.addListener((msg) => {
 });
 
 clearBtn.addEventListener('click', async () => {
-  await chrome.storage.local.set({ history: [] });
+  await chrome.runtime.sendMessage({ type: 'CLEAR_HISTORY' }).catch(() => {});
   chrome.runtime.sendMessage({ type: 'RESET_BADGE' }).catch(() => {});
   render([]);
 });

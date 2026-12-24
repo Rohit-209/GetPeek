@@ -179,6 +179,8 @@ async function requestSummary(videoId, anchorElement) {
     const response = await pending;
 
     if (currentVideoId !== videoId) return;
+    // Result is on screen — auto-enrolling now would only add a duplicate.
+    clearTimeout(enrollTimer);
 
     if (!response) {
       updateOverlay({ error: 'No response from service worker.', videoId });

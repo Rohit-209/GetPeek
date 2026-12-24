@@ -200,30 +200,72 @@ async function clearCache() {
 // ============================================================
 
 const HISTORY_LIMIT = 50;
-let unseenCount = 0;
 const enrolled = new Map();
+
+// History and badge are read-modify-write on storage; run every mutation
+// through one queue so concurrent completions can't overwrite each other.
+let storageQueue = Promise.resolve();
+function serialized(fn) {
+  const run = storageQueue.then(fn);
+  storageQueue = run.catch(() => {});
+  return run;
+}
 
 async function getHistory() {
   const { history } = await chrome.storage.local.get('history');
   return Array.isArray(history) ? history : [];
 }
 
-async function upsertHistory(entry) {
-  const history = await getHistory();
-  const idx = history.findIndex(h => h.videoId === entry.videoId);
-  if (idx >= 0) {
-    history[idx] = { ...history[idx], ...entry };
-  } else {
-    history.unshift(entry);
-  }
+async function saveHistory(history) {
   while (history.length > HISTORY_LIMIT) history.pop();
   await chrome.storage.local.set({ history });
   broadcastHistory(history);
   return history;
 }
 
+function upsertHistory(entry) {
+  return serialized(async () => {
+    const history = await getHistory();
+    const idx = history.findIndex(h => h.videoId === entry.videoId);
+    if (idx >= 0) {
+      history[idx] = { ...history[idx], ...entry };
+    } else {
+      history.unshift(entry);
+    }
+    return saveHistory(history);
+  });
+}
+
+function clearHistory() {
+  return serialized(() => saveHistory([]));
+}
+
+// Nothing is in flight when the worker (re)starts, so any 'loading' entry was
+// orphaned by a previous worker being terminated mid-request.
+serialized(async () => {
+  const history = await getHistory();
+  const orphans = history.filter(h => h.status === 'loading');
+  if (orphans.length === 0) return;
+  for (const h of orphans) {
+    h.status = 'error';
+    h.error = 'Interrupted before finishing. Hover the video again to retry.';
+    h.completedAt = Date.now();
+  }
+  await saveHistory(history);
+});
+
 function broadcastHistory(history) {
   chrome.runtime.sendMessage({ type: 'HISTORY_UPDATED', history }).catch(() => {});
+}
+
+// Unseen count lives in session storage so it survives worker restarts.
+function bumpBadge() {
+  return serialized(async () => {
+    const { unseen = 0 } = await chrome.storage.session.get('unseen');
+    await chrome.storage.session.set({ unseen: unseen + 1 });
+    chrome.action.setBadgeText({ text: String(unseen + 1) }).catch(() => {});
+    chrome.action.setBadgeBackgroundColor({ color: '#7c3aed' }).catch(() => {});
+  });
 }
 
 async function markCompleted(videoId, data, title) {
@@ -234,9 +276,7 @@ async function markCompleted(videoId, data, title) {
     data,
     completedAt: Date.now()
   });
-  unseenCount++;
-  chrome.action.setBadgeText({ text: String(unseenCount) }).catch(() => {});
-  chrome.action.setBadgeBackgroundColor({ color: '#7c3aed' }).catch(() => {});
+  await bumpBadge();
 }
 
 async function markError(videoId, error, title) {
@@ -259,8 +299,10 @@ async function markLoading(videoId, title) {
 }
 
 function resetBadge() {
-  unseenCount = 0;
-  chrome.action.setBadgeText({ text: '' }).catch(() => {});
+  return serialized(async () => {
+    await chrome.storage.session.set({ unseen: 0 });
+    chrome.action.setBadgeText({ text: '' }).catch(() => {});
+  });
 }
 
 // ============================================================
@@ -416,18 +458,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   log('Message:', message.type);
 
   if (message.type === 'SUMMARIZE') {
-    handleSummarize(message)
-      .then(sendResponse)
-      .catch(err => {
-        console.error('[GetPeek] Error:', err);
-        sendResponse({ error: err.message || 'Something went wrong.' });
-      });
+    handleSummarize(message).then(sendResponse);
     return true;
   }
 
   if (message.type === 'ENROLL_HISTORY') {
-    enrolled.set(message.videoId, message.title || '');
-    markLoading(message.videoId, message.title).then(() => sendResponse({ ok: true }));
+    handleEnroll(message)
+      .then(sendResponse)
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+
+  if (message.type === 'CLEAR_HISTORY') {
+    clearHistory()
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
     return true;
   }
 
@@ -453,18 +498,72 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-async function handleSummarize({ videoId, title }) {
-  const recordWith = (data, errMsg) => {
-    if (!enrolled.has(videoId)) return Promise.resolve();
+// videoId -> Promise<{data}|{error}>. Dedupes concurrent requests across tabs
+// and tells handleEnroll whether a result is still coming.
+const inflight = new Map();
+
+// A pending fetch alone doesn't keep an MV3 worker alive; ping an extension
+// API while summaries are running so Chrome doesn't terminate us mid-request.
+let keepAliveTimer = null;
+function updateKeepAlive() {
+  if (inflight.size > 0 && !keepAliveTimer) {
+    keepAliveTimer = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
+  } else if (inflight.size === 0 && keepAliveTimer) {
+    clearInterval(keepAliveTimer);
+    keepAliveTimer = null;
+  }
+}
+
+function handleSummarize({ videoId, title }) {
+  if (!inflight.has(videoId)) {
+    inflight.set(videoId, runSummarize(videoId, title));
+    updateKeepAlive();
+  }
+  return inflight.get(videoId);
+}
+
+async function runSummarize(videoId, title) {
+  let result;
+  try {
+    result = await produceSummary(videoId);
+  } catch (err) {
+    console.error('[GetPeek] Error:', err);
+    result = { error: err.message || 'Something went wrong.' };
+  }
+
+  // Clear inflight and check enrollment in the same synchronous step: an
+  // ENROLL that sees no inflight entry falls back to the cache instead.
+  inflight.delete(videoId);
+  updateKeepAlive();
+  if (enrolled.has(videoId)) {
     const t = enrolled.get(videoId) || title;
     enrolled.delete(videoId);
-    return errMsg ? markError(videoId, errMsg, t) : markCompleted(videoId, data, t);
-  };
+    if (result.error) await markError(videoId, result.error, t);
+    else await markCompleted(videoId, result.data, t);
+  }
+  return result;
+}
 
+async function handleEnroll({ videoId, title }) {
+  if (inflight.has(videoId)) {
+    enrolled.set(videoId, title || '');
+    await markLoading(videoId, title);
+    return { ok: true };
+  }
+  // Already finished (or cached) — record it as done rather than leaving a
+  // 'loading' entry that nothing will ever complete.
+  const cached = await getCachedSummary(videoId);
+  if (cached) {
+    await markCompleted(videoId, cached, title);
+    return { ok: true };
+  }
+  return { ok: false };
+}
+
+async function produceSummary(videoId) {
   const cached = await getCachedSummary(videoId);
   if (cached) {
     log('Cache hit:', videoId);
-    await recordWith(cached, null);
     return { data: cached };
   }
 
@@ -480,15 +579,9 @@ async function handleSummarize({ videoId, title }) {
 
   log('Summarizing video:', videoId);
 
-  try {
-    const parsed = await summarizeWithGemini(videoId, settings.geminiApiKey, settings.model);
-    await setCachedSummary(videoId, parsed);
-    await recordWith(parsed, null);
-    return { data: parsed };
-  } catch (err) {
-    await recordWith(null, err.message || 'Failed.');
-    throw err;
-  }
+  const parsed = await summarizeWithGemini(videoId, settings.geminiApiKey, settings.model);
+  await setCachedSummary(videoId, parsed);
+  return { data: parsed };
 }
 
 log('Service worker ready.');
