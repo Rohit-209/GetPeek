@@ -1,0 +1,11 @@
+{
+  "name": "getpeek-store-assets",
+  "private": true,
+  "description": "Chrome Web Store screenshot capture for GetPeek",
+  "scripts": {
+    "capture": "node capture.js"
+  },
+  "devDependencies": {
+    "playwright": "1.49.1"
+  }
+}
