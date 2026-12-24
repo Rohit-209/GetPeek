@@ -7,7 +7,7 @@ export default function Nav() {
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 border-b border-[var(--rule)] bg-[var(--bg)]/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 py-4 md:px-10">
-        <a href="#top" className="flex items-center gap-3">
+        <a href="/#top" className="flex items-center gap-3">
           <BrandMark size={26} />
           <span className="font-display text-lg leading-none tracking-tight">
             GetPeek
@@ -15,10 +15,10 @@ export default function Nav() {
         </a>
 
         <div className="flex items-center gap-6 md:gap-8">
-          <a href="#features" className="hidden text-sm text-cream/70 hover:text-amber-300 md:inline-block">
+          <a href="/#features" className="hidden text-sm text-cream/70 hover:text-amber-300 md:inline-block">
             Features
           </a>
-          <a href="#how" className="hidden text-sm text-cream/70 hover:text-amber-300 md:inline-block">
+          <a href="/#how" className="hidden text-sm text-cream/70 hover:text-amber-300 md:inline-block">
             How it works
           </a>
           <a

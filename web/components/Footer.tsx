@@ -18,14 +18,17 @@ export default function Footer() {
         </div>
 
         <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-          <a href="#features" className="text-cream/60 hover:text-amber-300">
+          <a href="/#features" className="text-cream/60 hover:text-amber-300">
             Features
           </a>
-          <a href="#how" className="text-cream/60 hover:text-amber-300">
+          <a href="/#how" className="text-cream/60 hover:text-amber-300">
             How it works
           </a>
           <a href={INSTALL_URL} className="text-cream/60 hover:text-amber-300">
             Install
+          </a>
+          <a href="/privacy" className="text-cream/60 hover:text-amber-300">
+            Privacy
           </a>
           <a
             href={GITHUB_URL}
