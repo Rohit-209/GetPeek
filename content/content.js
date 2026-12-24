@@ -157,12 +157,25 @@ function onThumbnailEnter(event) {
   hoverTimer = setTimeout(() => startPeek(container, videoId), HOVER_DELAY);
 }
 
+// YouTube's inline preview player is laid over the hovered thumbnail but lives
+// outside its container in the DOM. Treat it as part of that thumbnail.
+const PREVIEW_SELECTOR = 'ytd-video-preview, #video-preview';
+
+function isInPreview(el) {
+  return !!(el && el.closest && el.closest(PREVIEW_SELECTOR));
+}
+
 function onThumbnailLeave(event) {
   const container = findThumbnailContainer(event.target);
-  if (!container) return;
+  const fromPreview = isInPreview(event.target);
+  if (!container && !fromPreview) return;
 
   const related = event.relatedTarget;
-  if (related && container.contains(related)) return;
+  if (related && (
+    (container && container.contains(related)) ||
+    isInPreview(related) ||
+    (fromPreview && hovered && hovered.container.contains(related))
+  )) return;
 
   hovered = null;
   clearTimeout(hoverTimer);
