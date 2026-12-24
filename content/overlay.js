@@ -51,6 +51,13 @@ function createOverlay() {
       handleBackgroundButtonClick();
       return;
     }
+    const fixBtn = e.target.closest('.getpeek-fix-btn');
+    if (fixBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      chrome.runtime.sendMessage({ type: 'OPEN_OPTIONS' }).catch(() => {});
+      return;
+    }
     const closeBtn = e.target.closest('.getpeek-close-btn');
     if (closeBtn) {
       e.preventDefault();
@@ -237,7 +244,10 @@ function renderCard(state) {
       ${headerHtml}
       <div class="getpeek-error">
         <svg class="getpeek-error-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-        <span>${escapeHtml(state.error)}</span>
+        <div class="getpeek-error-body">
+          <span>${escapeHtml(state.error)}</span>
+          ${state.fix === 'settings' ? '<button class="getpeek-fix-btn">Open settings</button>' : ''}
+        </div>
       </div>
     `;
     return;
@@ -531,6 +541,36 @@ function getCardStyles() {
       border: 1px solid var(--gp-danger-border);
       border-radius: 10px;
       color: var(--gp-danger);
+    }
+
+    .getpeek-error-body {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .getpeek-fix-btn {
+      background: var(--gp-accent);
+      color: var(--gp-on-accent);
+      border: none;
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      transition: filter 0.15s;
+    }
+
+    .getpeek-fix-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .getpeek-fix-btn:focus-visible {
+      outline: 2px solid var(--gp-accent);
+      outline-offset: 2px;
     }
 
     .getpeek-error-icon {

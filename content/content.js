@@ -259,7 +259,7 @@ async function requestSummary(videoId, anchorElement) {
     if (!response) {
       updateOverlay({ error: 'No response from service worker.', videoId });
     } else if (response.error) {
-      updateOverlay({ error: response.error, videoId });
+      updateOverlay({ error: response.error, fix: response.fix, videoId });
     } else {
       updateOverlay({ data: response.data, videoId, showBgButton: false });
     }

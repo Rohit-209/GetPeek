@@ -22,6 +22,7 @@ const quotaBarWrap = document.getElementById('quotaBarWrap');
 const quotaBar = document.getElementById('quotaBar');
 const quotaText = document.getElementById('quotaText');
 const quotaBlock = document.getElementById('quotaBlock');
+const setupCard = document.getElementById('setupCard');
 
 const DEFAULT_MODEL = 'gemini-2.5-flash-lite'; // keep in sync with service-worker.js
 const MODELS_URL = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000';
@@ -170,6 +171,9 @@ async function loadSettings() {
   const { settings = {} } = await chrome.storage.local.get('settings');
 
   if (settings.geminiApiKey) apiKeyInput.value = settings.geminiApiKey;
+  // First run: show the setup steps and put the cursor in the key field.
+  setupCard.hidden = !!settings.geminiApiKey;
+  if (!settings.geminiApiKey) apiKeyInput.focus();
   savedModel = settings.model || DEFAULT_MODEL;
   panelModeSelect.value = settings.panelMode || 'sidepanel';
   autoHoverToggle.checked = settings.autoHover === true;
@@ -214,6 +218,7 @@ saveBtn.addEventListener('click', async () => {
     flashStatus(saveStatus, 'Saved. Add an API key to start summarizing.', 'error', 5000);
   } else {
     flashStatus(saveStatus, check.ok ? 'Saved, key works!' : 'Saved!');
+    if (check.ok) setupCard.hidden = true;
   }
   renderQuota();
 });

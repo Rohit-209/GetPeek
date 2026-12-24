@@ -36,8 +36,8 @@ GetPeek is a browser extension that shows an AI-generated summary when you hover
 2. Open your browser and go to `chrome://extensions` (or `arc://extensions`, `edge://extensions`, `brave://extensions`)
 3. Enable **Developer mode** (toggle in the top right)
 4. Click **Load unpacked** and select the `GetPeek` folder
-5. Right-click the GetPeek icon → **Options**
-6. Paste your Gemini API key and click **Save**
+5. The GetPeek settings page opens automatically (or right-click the GetPeek icon → **Options**)
+6. Paste your Gemini API key and click **Save Settings**
 
 ### 3. Use It
 

@@ -96,7 +96,9 @@ chrome.action.onClicked.addListener((tab) => {
   openPanel(tab);
 });
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
+  // First install: land on settings so the user can add their API key.
+  if (details.reason === 'install') chrome.runtime.openOptionsPage();
   try {
     chrome.contextMenus.create({
       id: 'getpeek-open-panel',
@@ -195,7 +197,15 @@ function parseRateLimit(errBody) {
   };
 }
 
+// An error the user resolves in Options; the card offers an "Open settings" button.
+function settingsError(message) {
+  const err = new Error(message);
+  err.fix = 'settings';
+  return err;
+}
+
 // Remember a 429 so further hovers fail fast instead of spending requests.
+// Returns the Error to throw.
 async function recordRateLimit(model, errBody) {
   const { daily, limit, retryMs } = parseRateLimit(errBody);
   const now = Date.now();
@@ -206,19 +216,20 @@ async function recordRateLimit(model, errBody) {
     q.blocks[model] = block;
     if (daily && limit != null) q.limits[model] = limit;
   });
-  return blockedMessage(model, block, limit);
+  return blockedError(model, block, limit);
 }
 
-function blockedMessage(model, block, limit) {
+// Daily blocks are fixable by switching model, so they point to settings.
+function blockedError(model, block, limit) {
   const wait = formatWait(block.until - Date.now());
   if (block.kind === 'day') {
     if (limit === 0) {
-      return `${model} isn't available on your Gemini free tier. Pick another model in GetPeek Options.`;
+      return settingsError(`${model} isn't available on your Gemini free tier. Pick another model in GetPeek settings.`);
     }
     const cap = limit ? ` (${limit}/day)` : '';
-    return `Daily Gemini quota for ${model} is used up${cap}. Resets in ${wait}, or pick another model in GetPeek Options.`;
+    return settingsError(`Daily Gemini quota for ${model} is used up${cap}. Resets in ${wait}, or pick another model in GetPeek settings.`);
   }
-  return `Gemini rate limit hit. Try again in ${wait}.`;
+  return new Error(`Gemini rate limit hit. Try again in ${wait}.`);
 }
 
 async function clearCache() {
@@ -479,13 +490,13 @@ async function summarizeWithGemini(videoId, apiKey, modelName) {
     console.error('[GetPeek] Gemini HTTP error:', status, errBody.slice(0, 500));
     // Gemini reports a bad key as 400 API_KEY_INVALID, not 401.
     if (status === 401 || status === 403 || /API_KEY_INVALID|API key not valid/.test(errBody)) {
-      throw new Error('Invalid API key. Check your Gemini API key in GetPeek settings.');
+      throw settingsError('Invalid API key. Check your Gemini API key in GetPeek settings.');
     }
     if (status === 429) {
-      throw new Error(await recordRateLimit(modelName, errBody));
+      throw await recordRateLimit(modelName, errBody);
     }
     if (status === 404) {
-      throw new Error(`Model ${modelName} isn't available anymore. Pick another model in GetPeek Options.`);
+      throw settingsError(`Model ${modelName} isn't available anymore. Pick another model in GetPeek settings.`);
     }
     if (status === 400) {
       const detail = geminiErrorMessage(errBody);
@@ -541,6 +552,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .then(sendResponse)
       .catch(() => sendResponse({ ok: false }));
     return true;
+  }
+
+  if (message.type === 'OPEN_OPTIONS') {
+    chrome.runtime.openOptionsPage();
+    sendResponse({ ok: true });
+    return false;
   }
 
   if (message.type === 'DELETE_HISTORY') {
@@ -604,7 +621,7 @@ async function runSummarize(videoId, title) {
     result = await produceSummary(videoId);
   } catch (err) {
     console.error('[GetPeek] Error:', err);
-    result = { error: err.message || 'Something went wrong.' };
+    result = { error: err.message || 'Something went wrong.', fix: err.fix };
   }
 
   // Clear inflight and check enrollment in the same synchronous step: an
@@ -645,14 +662,15 @@ async function produceSummary(videoId) {
 
   const settings = await getSettings();
   if (!settings.geminiApiKey) {
-    return { error: 'No API key configured. Right-click the GetPeek icon → Options to add your Gemini API key.' };
+    return { error: 'Add a free Gemini API key to start summarizing.', fix: 'settings' };
   }
 
   const model = settings.model || DEFAULT_MODEL;
   const quota = await readQuota();
   const block = quota.blocks[model];
   if (block) {
-    return { error: blockedMessage(model, block, quota.limits[model]) };
+    const err = blockedError(model, block, quota.limits[model]);
+    return { error: err.message, fix: err.fix };
   }
   await countRequest(model);
 
