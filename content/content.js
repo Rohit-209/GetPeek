@@ -132,7 +132,9 @@ function startPeek(container, videoId) {
     if (currentVideoId === videoId) enrollInBackground(videoId, currentTitle);
   }, BG_ENROLL_AFTER);
 
-  requestSummary(videoId, container);
+  // Anchor to the thumbnail image, not the tile: in search results the tile is
+  // a full-width row, which pushed the card over the title text.
+  requestSummary(videoId, peekAnchor(container));
 }
 
 function onThumbnailEnter(event) {
