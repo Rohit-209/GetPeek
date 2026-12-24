@@ -3,7 +3,11 @@
  * Sends YouTube URLs to Gemini for video summarization, with caching.
  */
 
-console.log('[GetPeek] Service worker starting...');
+const DEBUG = false;
+const log = (...args) => { if (DEBUG) console.log('[GetPeek]', ...args); };
+const warn = (...args) => { if (DEBUG) console.warn('[GetPeek]', ...args); };
+
+log('Service worker starting...');
 
 async function getPanelMode() {
   const { settings } = await chrome.storage.local.get('settings');
@@ -11,7 +15,7 @@ async function getPanelMode() {
 }
 
 async function openPanelAsPopup() {
-  console.log('[GetPeek] Opening panel as popup window');
+  log('Opening panel as popup window');
   const REQ_WIDTH = 440;
   const REQ_HEIGHT = 720;
   const win = await chrome.windows.create({
@@ -24,7 +28,7 @@ async function openPanelAsPopup() {
     left: 100,
     focused: true
   });
-  console.log('[GetPeek] Popup window created:', win?.id, win?.width + 'x' + win?.height, 'state=' + win?.state);
+  log('Popup window created:', win?.id, win?.width + 'x' + win?.height, 'state=' + win?.state);
   // Arc ignores type:'popup' + sizing and opens a full window. Detect that and
   // fall back to a tab in the current window (Arc handles tabs cleanly).
   const ignoredSizing = win && (
@@ -33,42 +37,42 @@ async function openPanelAsPopup() {
     (typeof win.width === 'number' && win.width > REQ_WIDTH * 1.5)
   );
   if (ignoredSizing) {
-    console.warn('[GetPeek] Browser ignored popup sizing — falling back to tab');
-    chrome.windows.remove(win.id).catch(err => console.warn('[GetPeek] could not close oversized popup:', err));
+    warn('Browser ignored popup sizing — falling back to tab');
+    chrome.windows.remove(win.id).catch(err => warn('could not close oversized popup:', err));
     return openPanelAsTab();
   }
   return win;
 }
 
 async function openPanelAsTab() {
-  console.log('[GetPeek] Opening panel as tab');
+  log('Opening panel as tab');
   return chrome.tabs.create({ url: chrome.runtime.getURL('sidepanel/sidepanel.html') });
 }
 
 async function openPanel(tab) {
   const mode = await getPanelMode();
-  console.log('[GetPeek] Open panel requested, mode =', mode);
+  log('Open panel requested, mode =', mode);
 
   if (mode === 'popup') {
     return openPanelAsPopup().catch(err => {
-      console.warn('[GetPeek] popup failed, falling back to tab:', err);
+      warn('popup failed, falling back to tab:', err);
       return openPanelAsTab();
     });
   }
 
   if (mode === 'tab') {
-    return openPanelAsTab().catch(err => console.warn('[GetPeek] tab open failed:', err));
+    return openPanelAsTab().catch(err => warn('tab open failed:', err));
   }
 
   try {
     if (chrome.sidePanel && typeof chrome.sidePanel.open === 'function') {
       await chrome.sidePanel.open({ windowId: tab?.windowId });
-      console.log('[GetPeek] sidePanel.open resolved');
+      log('sidePanel.open resolved');
       return;
     }
     throw new Error('sidePanel API unavailable');
   } catch (err) {
-    console.warn('[GetPeek] sidePanel.open failed, falling back to popup:', err);
+    warn('sidePanel.open failed, falling back to popup:', err);
     return openPanelAsPopup().catch(() => openPanelAsTab());
   }
 }
@@ -79,14 +83,14 @@ async function openPanel(tab) {
 // side panel — but never actually renders any UI.
 try {
   chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: false })
-    .then(() => console.log('[GetPeek] setPanelBehavior(false) ok'))
-    .catch(err => console.warn('[GetPeek] setPanelBehavior failed:', err));
+    .then(() => log('setPanelBehavior(false) ok'))
+    .catch(err => warn('setPanelBehavior failed:', err));
 } catch (err) {
-  console.warn('[GetPeek] setPanelBehavior threw:', err);
+  warn('setPanelBehavior threw:', err);
 }
 
 chrome.action.onClicked.addListener((tab) => {
-  console.log('[GetPeek] action.onClicked fired');
+  log('action.onClicked fired');
   openPanel(tab);
 });
 
@@ -98,7 +102,7 @@ chrome.runtime.onInstalled.addListener(() => {
       contexts: ['action']
     });
   } catch (err) {
-    console.warn('[GetPeek] contextMenus.create failed:', err);
+    warn('contextMenus.create failed:', err);
   }
 });
 
@@ -319,7 +323,7 @@ async function summarizeWithGemini(videoId, apiKey, model) {
     }
   };
 
-  console.log('[GetPeek] Calling Gemini', modelName, '...');
+  log('Calling Gemini', modelName, '...');
   const RETRY_DELAYS_MS = [1000, 3000];
   let response;
   for (let attempt = 0; ; attempt++) {
@@ -338,7 +342,7 @@ async function summarizeWithGemini(videoId, apiKey, model) {
     if (response.ok) break;
     // Retry transient server errors (overloaded / unavailable / gateway).
     if ([500, 502, 503, 504].includes(response.status) && attempt < RETRY_DELAYS_MS.length) {
-      console.warn('[GetPeek] Gemini', response.status, '— retrying in', RETRY_DELAYS_MS[attempt], 'ms');
+      warn('Gemini', response.status, '— retrying in', RETRY_DELAYS_MS[attempt], 'ms');
       await new Promise(r => setTimeout(r, RETRY_DELAYS_MS[attempt]));
       continue;
     }
@@ -386,7 +390,7 @@ async function summarizeWithGemini(videoId, apiKey, model) {
     throw new Error('Gemini returned an unexpected format.');
   }
 
-  console.log('[GetPeek] Summary ready:', parsed.summary.length, 'points,', parsed.topics.length, 'topics');
+  log('Summary ready:', parsed.summary.length, 'points,', parsed.topics.length, 'topics');
   return parsed;
 }
 
@@ -395,7 +399,7 @@ async function summarizeWithGemini(videoId, apiKey, model) {
 // ============================================================
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  console.log('[GetPeek] Message:', message.type);
+  log('Message:', message.type);
 
   if (message.type === 'SUMMARIZE') {
     handleSummarize(message)
@@ -445,7 +449,7 @@ async function handleSummarize({ videoId, title }) {
 
   const cached = await getCachedSummary(videoId);
   if (cached) {
-    console.log('[GetPeek] Cache hit:', videoId);
+    log('Cache hit:', videoId);
     await recordWith(cached, null);
     return { data: cached };
   }
@@ -460,7 +464,7 @@ async function handleSummarize({ videoId, title }) {
     return { error: 'Daily request limit reached. Summaries will resume tomorrow.' };
   }
 
-  console.log('[GetPeek] Summarizing video:', videoId);
+  log('Summarizing video:', videoId);
 
   try {
     const parsed = await summarizeWithGemini(videoId, settings.geminiApiKey, settings.model);
@@ -473,4 +477,4 @@ async function handleSummarize({ videoId, title }) {
   }
 }
 
-console.log('[GetPeek] Service worker ready.');
+log('Service worker ready.');

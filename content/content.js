@@ -201,7 +201,7 @@ function init() {
     clearTimeout(hoverTimer);
   });
 
-  console.log('[GetPeek] Content script ready.');
+  if (window.__GETPEEK_DEBUG) console.log('[GetPeek] Content script ready.');
 }
 
 if (document.readyState === 'loading') {

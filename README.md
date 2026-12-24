@@ -15,11 +15,11 @@ GetPeek is a browser extension that shows an AI-generated summary when you hover
 ## How It Works
 
 1. Hover over a YouTube video thumbnail
-2. GetPeek fetches the video's transcript (using YouTube's caption system)
-3. The transcript is sent to Google Gemini for summarization
-4. A floating card appears with:
+2. GetPeek sends the video URL to Google Gemini, which watches the video directly
+3. A floating card appears with:
    - **Summary** — 3-5 key points
    - **Topics & Depth** — what's discussed and how thoroughly
+4. Keep browsing while long videos process — open the side panel anytime to read finished briefs
 
 ## Setup
 
@@ -53,9 +53,9 @@ Works on all Chromium-based browsers:
 
 ## Limitations
 
-- Videos without captions cannot be summarized
 - Live streams are not supported
-- Very long videos (4+ hours) are summarized based on the first portion of the transcript
+- Private, age-restricted, or region-restricted videos may be rejected by Gemini
+- Very long videos can take 30-60s to summarize — use the side panel to keep browsing while they process
 - Free Gemini API tier has a daily request limit (~1,500/day)
 
 ## Tech Stack
