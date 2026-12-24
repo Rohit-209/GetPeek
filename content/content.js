@@ -15,6 +15,7 @@ let hideTimer = null;
 let enrollTimer = null;
 
 let currentVideoId = null;
+let pendingVideoId = null;
 let currentTitle = '';
 let isPinned = false;
 let isEnrolled = false;
@@ -115,9 +116,15 @@ function onThumbnailEnter(event) {
     return;
   }
 
+  // mouseover fires for every child element; don't restart the delay while
+  // still inside the same thumbnail.
+  if (videoId === pendingVideoId) return;
+
   clearTimeout(hoverTimer);
+  pendingVideoId = videoId;
 
   hoverTimer = setTimeout(() => {
+    pendingVideoId = null;
     currentVideoId = videoId;
     currentTitle = extractTitle(container);
     isPinned = false;
@@ -140,6 +147,7 @@ function onThumbnailLeave(event) {
   if (related && container.contains(related)) return;
 
   clearTimeout(hoverTimer);
+  pendingVideoId = null;
   scheduleHide();
 }
 
@@ -199,6 +207,7 @@ function init() {
     resetHoverState();
     hideOverlay();
     clearTimeout(hoverTimer);
+    pendingVideoId = null;
   });
 
   if (window.__GETPEEK_DEBUG) console.log('[GetPeek] Content script ready.');
