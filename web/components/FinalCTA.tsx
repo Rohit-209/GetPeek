@@ -31,8 +31,8 @@ export default function FinalCTA() {
           transition={{ duration: 0.8, delay: 0.15 }}
           className="mx-auto mt-8 max-w-xl text-lg leading-relaxed text-cream/65"
         >
-          GetPeek is free. It runs on your own Gemini API key, which Google
-          gives out for free. Setup takes about two minutes.
+          GetPeek is free. It needs a free API key, which takes about two
+          minutes to set up.
         </motion.p>
 
         <motion.div

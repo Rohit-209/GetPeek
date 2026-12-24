@@ -65,7 +65,7 @@ export default function Hero() {
               </svg>
             </a>
             <div className="text-sm text-cream/50">
-              Free. Uses your own Gemini API key.
+              Free. Bring your own free API key.
             </div>
           </motion.div>
 

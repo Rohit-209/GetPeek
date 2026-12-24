@@ -11,8 +11,8 @@ const STEPS = [
   },
   {
     n: "2",
-    title: "Gemini watches it",
-    body: "GetPeek sends the video's link to Google Gemini using your own free API key. Gemini looks at the video itself, so it works without captions."
+    title: "It watches the video",
+    body: "GetPeek sends the video's link to an AI model using your own free API key. The model looks at the video itself, so it works without captions."
   },
   {
     n: "3",
@@ -42,7 +42,7 @@ export default function HowItWorks() {
           transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
           className="mt-6 max-w-3xl font-display text-[clamp(2rem,4vw,3.5rem)] font-light leading-[1.05] tracking-tighter text-cream"
         >
-          GetPeek hands the video to Gemini and shows you what it found.
+          GetPeek watches the video and shows you what it found.
         </motion.h2>
 
         <div className="mt-16 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-[var(--rule)] bg-[var(--rule)] md:grid-cols-3">
@@ -71,8 +71,8 @@ export default function HowItWorks() {
 
         <p className="mt-8 max-w-2xl text-sm leading-relaxed text-cream/45">
           Works on public videos. Private and age-restricted videos can&apos;t be
-          summarized. Gemini&apos;s free tier has daily limits per model; the
-          settings page shows how much you&apos;ve used.
+          summarized. The free API tier has daily limits; the settings page
+          shows how much you&apos;ve used.
         </p>
       </div>
     </section>
