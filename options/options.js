@@ -223,24 +223,32 @@ saveBtn.addEventListener('click', async () => {
   renderQuota();
 });
 
-// Open panel from options (Arc workaround)
-openPanelBtn.addEventListener('click', async () => {
+// Looked up ahead of time: sidePanel.open() must run synchronously in the
+// click, so there's no time to await the window id then.
+let currentWindowId = null;
+chrome.windows.getCurrent().then(w => { currentWindowId = w.id; }).catch(() => {});
+
+function openPanelWindow() {
+  return chrome.windows.create({
+    url: chrome.runtime.getURL('sidepanel/sidepanel.html'),
+    type: 'popup',
+    width: 440,
+    height: 720,
+    focused: true
+  }).catch(() => chrome.tabs.create({ url: chrome.runtime.getURL('sidepanel/sidepanel.html') }));
+}
+
+openPanelBtn.addEventListener('click', () => {
   const mode = panelModeSelect.value;
   if (mode === 'tab') {
     chrome.tabs.create({ url: chrome.runtime.getURL('sidepanel/sidepanel.html') });
     return;
   }
-  try {
-    await chrome.windows.create({
-      url: chrome.runtime.getURL('sidepanel/sidepanel.html'),
-      type: 'popup',
-      width: 440,
-      height: 720,
-      focused: true
-    });
-  } catch (err) {
-    chrome.tabs.create({ url: chrome.runtime.getURL('sidepanel/sidepanel.html') });
+  if (mode === 'sidepanel' && chrome.sidePanel?.open && currentWindowId != null) {
+    chrome.sidePanel.open({ windowId: currentWindowId }).catch(openPanelWindow);
+    return;
   }
+  openPanelWindow();
 });
 
 clearCacheBtn.addEventListener('click', async () => {

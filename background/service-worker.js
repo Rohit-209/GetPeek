@@ -51,46 +51,60 @@ async function openPanelAsTab() {
   return chrome.tabs.create({ url: chrome.runtime.getURL('sidepanel/sidepanel.html') });
 }
 
-async function openPanel(tab) {
-  const mode = await getPanelMode();
-  log('Open panel requested, mode =', mode);
+// Cached so openPanel can act synchronously: chrome.sidePanel.open() only works
+// inside the user's click, and awaiting a storage read first loses that, which
+// made every icon click fall back to a (sometimes full-screen) window.
+let panelMode = 'sidepanel';
 
-  if (mode === 'popup') {
+function openPanel(tab) {
+  log('Open panel requested, mode =', panelMode);
+
+  if (panelMode === 'popup') {
     return openPanelAsPopup().catch(err => {
       warn('popup failed, falling back to tab:', err);
       return openPanelAsTab();
     });
   }
 
-  if (mode === 'tab') {
+  if (panelMode === 'tab') {
     return openPanelAsTab().catch(err => warn('tab open failed:', err));
   }
 
-  try {
-    if (chrome.sidePanel && typeof chrome.sidePanel.open === 'function') {
-      await chrome.sidePanel.open({ windowId: tab?.windowId });
-      log('sidePanel.open resolved');
-      return;
-    }
-    throw new Error('sidePanel API unavailable');
-  } catch (err) {
-    warn('sidePanel.open failed, falling back to popup:', err);
+  if (!chrome.sidePanel?.open || tab?.windowId == null) {
     return openPanelAsPopup().catch(() => openPanelAsTab());
   }
+  return chrome.sidePanel.open({ windowId: tab.windowId })
+    .then(() => log('sidePanel.open resolved'))
+    .catch(err => {
+      warn('sidePanel.open failed, falling back to popup:', err);
+      return openPanelAsPopup().catch(() => openPanelAsTab());
+    });
 }
 
-// Disable Chrome's default "auto-open side panel on action click" so that
-// chrome.action.onClicked always fires and our handler decides what to do.
-// Without this, Arc swallows the click trying to open the manifest-declared
-// side panel — but never actually renders any UI.
-try {
-  chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: false })
-    .then(() => log('setPanelBehavior(false) ok'))
+// In side-panel mode Chrome opens the panel itself on icon click (the most
+// reliable path). Popup/tab modes turn that off so action.onClicked fires and
+// openPanel decides; that's also the setting for Arc, which swallows the
+// click when Chrome's own behavior is on.
+function applyPanelBehavior() {
+  chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: panelMode === 'sidepanel' })
+    .then(() => log('openPanelOnActionClick =', panelMode === 'sidepanel'))
     .catch(err => warn('setPanelBehavior failed:', err));
-} catch (err) {
-  warn('setPanelBehavior threw:', err);
 }
 
+getPanelMode().then(mode => {
+  panelMode = mode;
+  applyPanelBehavior();
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.settings) return;
+  const mode = changes.settings.newValue?.panelMode || 'sidepanel';
+  if (mode === panelMode) return;
+  panelMode = mode;
+  applyPanelBehavior();
+});
+
+// Fires only in popup/tab modes (see applyPanelBehavior).
 chrome.action.onClicked.addListener((tab) => {
   log('action.onClicked fired');
   openPanel(tab);
