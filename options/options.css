@@ -368,3 +368,11 @@ select:focus {
   background: var(--surface-2);
   color: var(--text-soft);
 }
+
+.status.error {
+  color: var(--warning);
+}
+
+.hint.hint-warn {
+  color: var(--warning);
+}

@@ -3,6 +3,8 @@
  * Sends YouTube URLs to Gemini for video summarization, with caching.
  */
 
+importScripts('../shared/quota.js');
+
 const DEBUG = false;
 const log = (...args) => { if (DEBUG) console.log('[GetPeek]', ...args); };
 const warn = (...args) => { if (DEBUG) console.warn('[GetPeek]', ...args); };
@@ -157,33 +159,66 @@ async function setCachedSummary(videoId, data) {
   });
 }
 
-async function trackRequest() {
-  const result = await chrome.storage.local.get('stats');
-  const stats = result.stats || { requestsToday: 0, lastResetDate: '' };
-  const today = new Date().toISOString().slice(0, 10);
+// ============================================================
+// QUOTA (helpers in shared/quota.js)
+// ============================================================
 
-  if (stats.lastResetDate !== today) {
-    stats.requestsToday = 0;
-    stats.lastResetDate = today;
-  }
-  stats.requestsToday++;
-  await chrome.storage.local.set({ stats });
+async function readQuota() {
+  const { quota } = await chrome.storage.local.get('quota');
+  return normalizeQuota(quota);
+}
 
-  const dailyLimit = 1500;
+function updateQuota(mutate) {
+  return serialized(async () => {
+    const quota = await readQuota();
+    mutate(quota);
+    await chrome.storage.local.set({ quota });
+    return quota;
+  });
+}
+
+function countRequest(model) {
+  return updateQuota(q => { q.used[model] = (q.used[model] || 0) + 1; });
+}
+
+// Pull the useful bits out of a Gemini 429 body. Any of them may be absent.
+function parseRateLimit(errBody) {
+  let details = [];
+  try { details = JSON.parse(errBody)?.error?.details || []; } catch {}
+  const violation = details.find(d => String(d['@type']).endsWith('QuotaFailure'))?.violations?.[0];
+  const retryDelay = details.find(d => String(d['@type']).endsWith('RetryInfo'))?.retryDelay;
+  const limit = violation?.quotaValue != null ? Number(violation.quotaValue) : null;
   return {
-    count: stats.requestsToday,
-    exceeded: stats.requestsToday >= dailyLimit
+    daily: /PerDay/i.test(violation?.quotaId || ''),
+    limit: Number.isFinite(limit) ? limit : null,
+    retryMs: retryDelay ? Math.ceil(parseFloat(retryDelay) * 1000) : null
   };
 }
 
-async function getUsageStats() {
-  const result = await chrome.storage.local.get('stats');
-  const stats = result.stats || { requestsToday: 0, lastResetDate: '' };
-  const today = new Date().toISOString().slice(0, 10);
-  if (stats.lastResetDate !== today) {
-    return { requestsToday: 0, lastResetDate: today };
+// Remember a 429 so further hovers fail fast instead of spending requests.
+async function recordRateLimit(model, errBody) {
+  const { daily, limit, retryMs } = parseRateLimit(errBody);
+  const now = Date.now();
+  const block = daily
+    ? { kind: 'day', until: nextPacificMidnight(now) }
+    : { kind: 'minute', until: now + (retryMs || 60000) };
+  await updateQuota(q => {
+    q.blocks[model] = block;
+    if (daily && limit != null) q.limits[model] = limit;
+  });
+  return blockedMessage(model, block, limit);
+}
+
+function blockedMessage(model, block, limit) {
+  const wait = formatWait(block.until - Date.now());
+  if (block.kind === 'day') {
+    if (limit === 0) {
+      return `${model} isn't available on your Gemini free tier. Pick another model in GetPeek Options.`;
+    }
+    const cap = limit ? ` (${limit}/day)` : '';
+    return `Daily Gemini quota for ${model} is used up${cap}. Resets in ${wait}, or pick another model in GetPeek Options.`;
   }
-  return stats;
+  return `Gemini rate limit hit. Try again in ${wait}.`;
 }
 
 async function clearCache() {
@@ -356,9 +391,27 @@ const SUMMARY_SCHEMA = {
   propertyOrdering: ['summary', 'topics']
 };
 
-async function summarizeWithGemini(videoId, apiKey, model) {
-  const modelName = model || DEFAULT_MODEL;
-  const url = `${GEMINI_BASE_URL}/${modelName}:generateContent?key=${apiKey}`;
+// 2.5-series models take a token budget (0 = off); Gemini 3+ replaced budgets
+// with levels, and sending both is an error. Thinking tokens count against
+// maxOutputTokens, so newer models get more headroom.
+function thinkingSettingsFor(model) {
+  if (/^gemini-2\./.test(model)) {
+    return { maxOutputTokens: 4096, thinkingConfig: { thinkingBudget: 0 } };
+  }
+  return { maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: 'low' } };
+}
+
+function geminiErrorMessage(errBody) {
+  try {
+    const msg = JSON.parse(errBody)?.error?.message || '';
+    return msg.length > 160 ? msg.slice(0, 157) + '…' : msg;
+  } catch {
+    return '';
+  }
+}
+
+async function summarizeWithGemini(videoId, apiKey, modelName) {
+  const url = `${GEMINI_BASE_URL}/${modelName}:generateContent`;
   const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
   const body = {
@@ -375,9 +428,8 @@ async function summarizeWithGemini(videoId, apiKey, model) {
       responseMimeType: 'application/json',
       responseSchema: SUMMARY_SCHEMA,
       temperature: 0.3,
-      maxOutputTokens: 4096,
       mediaResolution: 'MEDIA_RESOLUTION_LOW',
-      thinkingConfig: { thinkingBudget: 0 }
+      ...thinkingSettingsFor(modelName)
     }
   };
 
@@ -390,7 +442,8 @@ async function summarizeWithGemini(videoId, apiKey, model) {
     try {
       response = await fetchWithTimeout(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // Header rather than ?key= so the key stays out of URLs and logs.
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify(body)
       }, Math.min(120000, deadline - Date.now()));
     } catch (err) {
@@ -415,14 +468,20 @@ async function summarizeWithGemini(videoId, apiKey, model) {
     const status = response.status;
     const errBody = await response.text().catch(() => '');
     console.error('[GetPeek] Gemini HTTP error:', status, errBody.slice(0, 500));
-    if (status === 401 || status === 403) {
+    // Gemini reports a bad key as 400 API_KEY_INVALID, not 401.
+    if (status === 401 || status === 403 || /API_KEY_INVALID|API key not valid/.test(errBody)) {
       throw new Error('Invalid API key. Check your Gemini API key in GetPeek settings.');
     }
     if (status === 429) {
-      throw new Error('Gemini rate limit reached. Try again later.');
+      throw new Error(await recordRateLimit(modelName, errBody));
+    }
+    if (status === 404) {
+      throw new Error(`Model ${modelName} isn't available anymore. Pick another model in GetPeek Options.`);
     }
     if (status === 400) {
-      throw new Error('Gemini rejected this video. It may be private, restricted, or unsupported.');
+      const detail = geminiErrorMessage(errBody);
+      throw new Error('Gemini rejected this video. It may be private, restricted, or unsupported.' +
+        (detail ? ` (${detail})` : ''));
     }
     if ([500, 502, 503, 504].includes(status)) {
       throw new Error('Gemini is overloaded. Try again in a moment.');
@@ -491,11 +550,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     resetBadge();
     sendResponse({ ok: true });
     return false;
-  }
-
-  if (message.type === 'GET_STATS') {
-    getUsageStats().then(sendResponse).catch(() => sendResponse({}));
-    return true;
   }
 
   if (message.type === 'CLEAR_CACHE') {
@@ -578,14 +632,17 @@ async function produceSummary(videoId) {
     return { error: 'No API key configured. Right-click the GetPeek icon → Options to add your Gemini API key.' };
   }
 
-  const quota = await trackRequest();
-  if (quota.exceeded) {
-    return { error: 'Daily request limit reached. Summaries will resume tomorrow.' };
+  const model = settings.model || DEFAULT_MODEL;
+  const quota = await readQuota();
+  const block = quota.blocks[model];
+  if (block) {
+    return { error: blockedMessage(model, block, quota.limits[model]) };
   }
+  await countRequest(model);
 
   log('Summarizing video:', videoId);
 
-  const parsed = await summarizeWithGemini(videoId, settings.geminiApiKey, settings.model);
+  const parsed = await summarizeWithGemini(videoId, settings.geminiApiKey, model);
   await setCachedSummary(videoId, parsed);
   return { data: parsed };
 }

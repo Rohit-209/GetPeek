@@ -29,12 +29,8 @@
 
       <div class="field">
         <label for="model">Model</label>
-        <select id="model">
-          <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite (Recommended — fastest)</option>
-          <option value="gemini-2.5-flash">Gemini 2.5 Flash (slower, slightly more detailed)</option>
-          <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
-          <option value="gemini-1.5-flash">Gemini 1.5 Flash</option>
-        </select>
+        <select id="model"></select>
+        <p class="hint" id="modelHint">Flash-Lite models are the fastest and usually get the largest free quota.</p>
       </div>
 
       <div class="field">
@@ -62,21 +58,27 @@
     </section>
 
     <section class="card">
-      <h2>Usage Today</h2>
+      <h2>Gemini Quota</h2>
       <div class="stats">
         <div class="stat">
           <span class="stat-value" id="requestCount">0</span>
-          <span class="stat-label">Requests</span>
+          <span class="stat-label">Requests today</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value" id="limitValue">—</span>
+          <span class="stat-label">Daily limit</span>
         </div>
         <div class="stat">
           <span class="stat-value" id="cacheCount">—</span>
           <span class="stat-label">Cached Videos</span>
         </div>
       </div>
-      <div class="progress-bar">
+      <div class="progress-bar" id="quotaBarWrap" hidden>
         <div class="progress-fill" id="quotaBar"></div>
       </div>
-      <p class="hint" id="quotaText">0 / 1,500 daily requests used</p>
+      <p class="hint" id="quotaText"></p>
+      <p class="hint hint-warn" id="quotaBlock" hidden></p>
+      <p class="hint">Free-tier limits are set per model and reset at midnight Pacific time. GetPeek learns a model's daily limit the first time Gemini reports it. See <a href="https://ai.google.dev/gemini-api/docs/rate-limits" target="_blank" rel="noopener">current limits</a>.</p>
     </section>
 
     <section class="card">
@@ -87,6 +89,7 @@
     </section>
   </div>
 
+  <script src="../shared/quota.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

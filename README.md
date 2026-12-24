@@ -57,7 +57,7 @@ Works on all Chromium-based browsers:
 - Live streams are not supported
 - Private, age-restricted, or region-restricted videos may be rejected by Gemini
 - Very long videos can take 30-60s to summarize — use the side panel to keep browsing while they process
-- Free Gemini API tier has a daily request limit (~1,500/day)
+- The free Gemini tier is small and set per model: newer Flash models allow only ~20 requests/day, Flash-Lite models more, plus at most 8 hours of YouTube video per day. Options shows today's usage, the limit Gemini reports, and when it resets (midnight Pacific)
 
 ## Tech Stack
 
