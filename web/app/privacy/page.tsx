@@ -41,7 +41,7 @@ export default function PrivacyPage() {
         <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] font-light leading-tight tracking-tighter text-cream">
           Privacy Policy
         </h1>
-        <p className="mt-3 text-sm text-cream/45">Last updated: December 24, 2026</p>
+        <p className="mt-3 text-sm text-cream/45">Last updated: December 25, 2026</p>
 
         <p className="mt-10">
           GetPeek is a browser extension that summarizes YouTube videos. It has
@@ -88,6 +88,11 @@ export default function PrivacyPage() {
           GetPeek does not use analytics, tracking, advertising, or cookies, and
           does not sell or share any data.
         </p>
+        <p className="mt-4">
+          GetPeek&apos;s use of this data complies with the{" "}
+          <A href="https://developer.chrome.com/docs/webstore/program-policies/">Chrome Web Store User Data Policy</A>,
+          including the Limited Use requirements.
+        </p>
 
         <H2>What GetPeek stores, and where</H2>
         <p className="mt-4">
@@ -122,6 +127,12 @@ export default function PrivacyPage() {
           <li><strong className="text-cream/85">API key:</strong> clear the field in Options and click Save Settings</li>
           <li><strong className="text-cream/85">Everything:</strong> uninstall GetPeek. The browser deletes all of its stored data.</li>
         </ul>
+
+        <H2>Affiliation</H2>
+        <p className="mt-4">
+          GetPeek is an independent project. It is not affiliated with,
+          endorsed by, or sponsored by YouTube or Google.
+        </p>
 
         <H2>Changes</H2>
         <p className="mt-4">

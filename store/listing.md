@@ -45,6 +45,8 @@ LIMITATIONS
 • Long videos can take up to a minute.
 
 GetPeek is open source (MIT): github.com/Rohit-209/GetPeek
+
+GetPeek is an independent project and is not affiliated with, endorsed by, or sponsored by YouTube or Google.
 ```
 
 **Screenshots:** `store/screenshots/*.jpg` (1280×800). See "Screenshots" below.

@@ -1,6 +1,6 @@
 # GetPeek Privacy Policy
 
-_Last updated: December 24, 2026_
+_Last updated: December 25, 2026_
 
 GetPeek is a browser extension that summarizes YouTube videos. It has no servers of its own and no accounts. Nothing is sent to the developer.
 
@@ -24,6 +24,8 @@ The side panel shows video thumbnails, which load from YouTube's image server (`
 
 GetPeek does not use analytics, tracking, advertising, or cookies, and does not sell or share any data.
 
+GetPeek's use of this data complies with the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/), including the Limited Use requirements.
+
 ## What GetPeek stores, and where
 
 Everything is stored locally in your browser's extension storage, on your device:
@@ -41,6 +43,10 @@ Everything is stored locally in your browser's extension storage, on your device
 - **Side panel history:** the **Clear** button in the side panel, or remove entries one at a time
 - **API key:** clear the field in Options and click **Save Settings**
 - **Everything:** uninstall GetPeek. The browser deletes all of its stored data.
+
+## Affiliation
+
+GetPeek is an independent project. It is not affiliated with, endorsed by, or sponsored by YouTube or Google.
 
 ## Changes
 
